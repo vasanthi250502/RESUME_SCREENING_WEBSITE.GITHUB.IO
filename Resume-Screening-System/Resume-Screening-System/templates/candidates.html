@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block title %}Candidates — TalentPulse HR{% endblock %}
+{% block page_title %}Candidates Directory{% endblock %}
+{% block page_subtitle %}Search, inspect, download resumes, and manage all screened candidates{% endblock %}
+
+{% block content %}
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">All Candidates ({{ candidates|length }})</h2>
+            <p class="card-subtitle">Persistent candidate profiles stored in SQLite</p>
+        </div>
+        <a href="{{ url_for('upload_resumes') }}" class="btn btn-accent btn-sm">+ Upload Resumes</a>
+    </div>
+
+    <form method="GET" action="{{ url_for('candidates_page') }}" class="filter-bar">
+        <div class="filter-field" style="flex: 2 1 240px;">
+            <label for="searchQuery">Search Name, Email, Filename, or Skill</label>
+            <input
+                type="text"
+                id="searchQuery"
+                name="q"
+                class="form-control"
+                placeholder="e.g. Python, Priya, @gmail.com..."
+                value="{{ search_query }}"
+            >
+        </div>
+
+        <div class="filter-field">
+            <label for="candJob">Applied Job</label>
+            <select name="job_id" id="candJob" class="form-select">
+                <option value="">All Jobs</option>
+                {% for job in jobs %}
+                    <option value="{{ job.id }}" {% if selected_job_id == job.id %}selected{% endif %}>{{ job.title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="filter-field">
+            <label for="candStatus">Status</label>
+            <select name="status" id="candStatus" class="form-select">
+                <option value="">All Statuses</option>
+                {% for st in valid_statuses %}
+                    <option value="{{ st }}" {% if selected_status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="actions-inline">
+            <button type="submit" class="btn btn-primary">Search</button>
+            <a href="{{ url_for('candidates_page') }}" class="btn btn-secondary">Clear</a>
+        </div>
+    </form>
+
+    {% if candidates %}
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Candidate</th>
+                        <th>Resume File</th>
+                        <th>Best Job Match</th>
+                        <th>Detected Skills</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in candidates %}
+                        <tr>
+                            <td style="min-width: 170px;">
+                                <strong>
+                                    <a href="{{ url_for('candidate_detail', candidate_id=c.candidate_id) }}">{{ c.candidate_name }}</a>
+                                </strong>
+                                <div class="text-muted">{{ c.candidate_email or 'Email not detected' }}</div>
+                                {% if c.candidate_phone %}
+                                    <div class="text-muted">{{ c.candidate_phone }}</div>
+                                {% endif %}
+                            </td>
+                            <td style="min-width: 160px;">
+                                <div><strong>{{ c.original_filename }}</strong></div>
+                                <div class="text-muted">{{ c.file_type|upper }} &middot; {{ format_file_size(c.file_size) }}</div>
+                            </td>
+                            <td style="min-width: 170px;">
+                                {% if c.job_title %}
+                                    <div><strong>{{ c.job_title }}</strong></div>
+                                    <div class="text-muted">Score: <strong>{{ c.match_percentage }}%</strong></div>
+                                {% else %}
+                                    <span class="text-muted">Not screened</span>
+                                {% endif %}
+                            </td>
+                            <td style="min-width: 210px;">
+                                <div class="skill-list">
+                                    {% for skill in c.extracted_skills_list[:6] %}
+                                        <span class="skill-pill skill-neutral">{{ skill }}</span>
+                                    {% endfor %}
+                                    {% if c.extracted_skills_list|length > 6 %}
+                                        <span class="skill-pill skill-neutral">+{{ c.extracted_skills_list|length - 6 }}</span>
+                                    {% endif %}
+                                    {% if not c.extracted_skills_list %}
+                                        <span class="text-muted">No standard skills tagged</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                {% if c.status %}
+                                    <span class="badge {% if c.status == 'Shortlisted' %}badge-shortlisted{% elif c.status == 'Under Review' %}badge-review{% elif c.status == 'Rejected' %}badge-rejected{% else %}badge-screened{% endif %}">
+                                        {{ c.status }}
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td style="min-width: 230px;">
+                                <div class="actions-inline">
+                                    <a href="{{ url_for('candidate_detail', candidate_id=c.candidate_id) }}" class="btn btn-primary btn-sm">Profile</a>
+                                    <a href="{{ url_for('download_resume', candidate_id=c.candidate_id) }}" class="btn btn-secondary btn-sm">Download</a>
+                                    <form
+                                        method="POST"
+                                        action="{{ url_for('delete_candidate', candidate_id=c.candidate_id) }}"
+                                        data-confirm="Permanently delete candidate '{{ c.candidate_name }}' and their uploaded resume?"
+                                        style="display: inline;"
+                                    >
+                                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <h3>No candidates found</h3>
+            <p>Upload candidate resumes or clear your search filter to see all candidates.</p>
+            <a href="{{ url_for('upload_resumes') }}" class="btn btn-accent btn-sm">Upload Resumes</a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

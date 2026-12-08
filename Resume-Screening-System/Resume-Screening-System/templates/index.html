@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — TalentPulse HR{% endblock %}
+{% block page_title %}Recruitment Dashboard{% endblock %}
+{% block page_subtitle %}Live metrics from SQLite resume screening and ranking records{% endblock %}
+
+{% block content %}
+<section class="kpi-grid" aria-label="Key Recruitment Metrics">
+    <div class="kpi-card">
+        <span class="kpi-label">Total Uploaded Resumes</span>
+        <span class="kpi-value">{{ stats.total_resumes }}</span>
+        <span class="kpi-meta">Validated PDF &amp; DOCX files stored</span>
+    </div>
+    <div class="kpi-card accent">
+        <span class="kpi-label">Total Job Descriptions</span>
+        <span class="kpi-value">{{ stats.total_jobs }}</span>
+        <span class="kpi-meta">Active hiring requisitions</span>
+    </div>
+    <div class="kpi-card">
+        <span class="kpi-label">Total Candidates</span>
+        <span class="kpi-value">{{ stats.total_candidates }}</span>
+        <span class="kpi-meta">{{ stats.shortlisted_count }} shortlisted by HR</span>
+    </div>
+    <div class="kpi-card accent">
+        <span class="kpi-label">Total Screening Results</span>
+        <span class="kpi-value">{{ stats.total_screenings }}</span>
+        <span class="kpi-meta">Avg. match score: <strong>{{ stats.avg_score }}%</strong></span>
+    </div>
+</section>
+
+<div class="grid-2">
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Candidate Matching Score Summary</h2>
+                <p class="card-subtitle">Distribution across all {{ stats.total_screenings }} screening evaluation(s)</p>
+            </div>
+            <a href="{{ url_for('ranking_page') }}" class="btn btn-secondary btn-sm">Open Ranking</a>
+        </div>
+        <div class="card-body">
+            {% set total = stats.total_screenings if stats.total_screenings > 0 else 1 %}
+            {% set strong_pct = ((score_summary.strong_count / total) * 100) | round(1) if stats.total_screenings > 0 else 0 %}
+            {% set mid_pct = ((score_summary.moderate_count / total) * 100) | round(1) if stats.total_screenings > 0 else 0 %}
+            {% set low_pct = ((score_summary.low_count / total) * 100) | round(1) if stats.total_screenings > 0 else 0 %}
+
+            <div class="summary-row">
+                <div class="summary-row-top">
+                    <span>Strong Match (75% &ndash; 100%)</span>
+                    <span>{{ score_summary.strong_count }} ({{ strong_pct }}%)</span>
+                </div>
+                <div class="score-bar-track">
+                    <div class="score-bar-fill score-high" style="width: {{ strong_pct }}%;"></div>
+                </div>
+            </div>
+
+            <div class="summary-row">
+                <div class="summary-row-top">
+                    <span>Moderate Match (40% &ndash; 74.9%)</span>
+                    <span>{{ score_summary.moderate_count }} ({{ mid_pct }}%)</span>
+                </div>
+                <div class="score-bar-track">
+                    <div class="score-bar-fill score-mid" style="width: {{ mid_pct }}%;"></div>
+                </div>
+            </div>
+
+            <div class="summary-row">
+                <div class="summary-row-top">
+                    <span>Low Match (&lt; 40%)</span>
+                    <span>{{ score_summary.low_count }} ({{ low_pct }}%)</span>
+                </div>
+                <div class="score-bar-track">
+                    <div class="score-bar-fill score-low" style="width: {{ low_pct }}%;"></div>
+                </div>
+            </div>
+
+            {% if stats.total_screenings == 0 %}
+                <p class="text-muted" style="margin-top: 16px; margin-bottom: 0;">
+                    No resumes have been screened yet. Create a job description and upload resumes to populate live score metrics.
+                </p>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Active Job Pipelines</h2>
+                <p class="card-subtitle">Candidates screened per open position</p>
+            </div>
+            <a href="{{ url_for('jobs_page') }}" class="btn btn-secondary btn-sm">Manage Jobs</a>
+        </div>
+        <div class="card-body" style="padding: 0;">
+            {% if job_summaries %}
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Job Title</th>
+                                <th>Min Exp</th>
+                                <th>Screened</th>
+                                <th>Avg Match</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for job in job_summaries %}
+                                <tr>
+                                    <td><strong>{{ job.title }}</strong></td>
+                                    <td>{{ job.min_experience }} yrs</td>
+                                    <td>{{ job.candidate_count }} ({{ job.shortlisted }} shortlisted)</td>
+                                    <td><strong>{{ job.avg_match }}%</strong></td>
+                                    <td>
+                                        <a href="{{ url_for('ranking_page', job_id=job.id) }}" class="btn btn-secondary btn-sm">Rankings</a>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <h3>No job descriptions yet</h3>
+                    <p>Add your first job description to start screening resumes.</p>
+                    <a href="{{ url_for('jobs_page') }}" class="btn btn-primary btn-sm">Create Job Description</a>
+                </div>
+            {% endif %}
+        </div>
+    </section>
+</div>
+
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">Recent Candidate Activity</h2>
+            <p class="card-subtitle">Latest resumes screened against active job descriptions</p>
+        </div>
+        <div class="actions-inline">
+            <a href="{{ url_for('upload_resumes') }}" class="btn btn-accent btn-sm">Screen New Resumes</a>
+            <a href="{{ url_for('candidates_page') }}" class="btn btn-secondary btn-sm">All Candidates</a>
+        </div>
+    </div>
+
+    {% if recent_activity %}
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Candidate</th>
+                        <th>Applied Job</th>
+                        <th>Match Score</th>
+                        <th>Matched Skills</th>
+                        <th>Status</th>
+                        <th>Screened At (UTC)</th>
+                        <th>Profile</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in recent_activity %}
+                        <tr>
+                            <td>
+                                <strong>{{ item.candidate_name }}</strong>
+                                <div class="text-muted">{{ item.candidate_email or 'Email not detected' }}</div>
+                            </td>
+                            <td>{{ item.job_title }}</td>
+                            <td>
+                                <div class="score-box">
+                                    <div class="score-header">
+                                        <span>{{ item.match_percentage }}%</span>
+                                    </div>
+                                    <div class="score-bar-track">
+                                        <div class="score-bar-fill {% if item.match_percentage >= 75 %}score-high{% elif item.match_percentage >= 40 %}score-mid{% else %}score-low{% endif %}" style="width: {{ item.match_percentage }}%;"></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="skill-list">
+                                    {% for skill in item.matched_skills_list[:4] %}
+                                        <span class="skill-pill skill-matched">{{ skill }}</span>
+                                    {% endfor %}
+                                    {% if item.matched_skills_list|length > 4 %}
+                                        <span class="skill-pill skill-neutral">+{{ item.matched_skills_list|length - 4 }} more</span>
+                                    {% endif %}
+                                    {% if not item.matched_skills_list %}
+                                        <span class="text-muted">None matched</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge {% if item.status == 'Shortlisted' %}badge-shortlisted{% elif item.status == 'Under Review' %}badge-review{% elif item.status == 'Rejected' %}badge-rejected{% else %}badge-screened{% endif %}">
+                                    {{ item.status }}
+                                </span>
+                            </td>
+                            <td class="text-muted">{{ item.screened_at }}</td>
+                            <td>
+                                <a href="{{ url_for('candidate_detail', candidate_id=item.candidate_id) }}" class="btn btn-secondary btn-sm">View</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <h3>No candidate activity recorded yet</h3>
+            <p>Upload PDF or DOCX resumes to view real-time skill matching and rankings.</p>
+            <a href="{{ url_for('upload_resumes') }}" class="btn btn-accent btn-sm">Upload Resumes</a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

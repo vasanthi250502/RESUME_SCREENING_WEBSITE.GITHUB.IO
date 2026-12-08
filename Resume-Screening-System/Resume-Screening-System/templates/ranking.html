@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}Candidate Ranking — TalentPulse HR{% endblock %}
+{% block page_title %}Candidate Ranking &amp; Shortlisting{% endblock %}
+{% block page_subtitle %}Candidates ranked by actual skill matching percentage against job requirements{% endblock %}
+
+{% block content %}
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">Ranked Screening Results ({{ rankings|length }})</h2>
+            <p class="card-subtitle">Filter by job description, sort by matching score, and manually shortlist candidates</p>
+        </div>
+        <a href="{{ url_for('upload_resumes', job_id=selected_job_id) }}" class="btn btn-accent btn-sm">Upload More Resumes</a>
+    </div>
+
+    <form method="GET" action="{{ url_for('ranking_page') }}" class="filter-bar">
+        <div class="filter-field">
+            <label for="filterJob">Filter by Job</label>
+            <select name="job_id" id="filterJob" class="form-select">
+                <option value="">All Job Descriptions</option>
+                {% for job in jobs %}
+                    <option value="{{ job.id }}" {% if selected_job_id == job.id %}selected{% endif %}>{{ job.title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="filter-field">
+            <label for="filterStatus">Screening Status</label>
+            <select name="status" id="filterStatus" class="form-select">
+                <option value="">All Statuses</option>
+                {% for st in valid_statuses %}
+                    <option value="{{ st }}" {% if selected_status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="filter-field">
+            <label for="sortOrder">Sort By</label>
+            <select name="sort" id="sortOrder" class="form-select">
+                <option value="score_desc" {% if selected_sort == 'score_desc' %}selected{% endif %}>Match Score: High to Low</option>
+                <option value="score_asc" {% if selected_sort == 'score_asc' %}selected{% endif %}>Match Score: Low to High</option>
+                <option value="recent" {% if selected_sort == 'recent' %}selected{% endif %}>Most Recently Screened</option>
+            </select>
+        </div>
+
+        <div class="actions-inline">
+            <button type="submit" class="btn btn-primary">Apply Filters</button>
+            <a href="{{ url_for('ranking_page') }}" class="btn btn-secondary">Reset</a>
+        </div>
+    </form>
+
+    {% if rankings %}
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Candidate &amp; Email</th>
+                        <th>Applied Job</th>
+                        <th>Matching %</th>
+                        <th>Matched Skills</th>
+                        <th>Missing Skills</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rankings %}
+                        <tr>
+                            <td>
+                                <span class="rank-medal {% if loop.index == 1 and selected_sort == 'score_desc' %}top-1{% endif %}">
+                                    #{{ loop.index }}
+                                </span>
+                            </td>
+                            <td style="min-width: 175px;">
+                                <strong>
+                                    <a href="{{ url_for('candidate_detail', candidate_id=row.candidate_id) }}">{{ row.candidate_name }}</a>
+                                </strong>
+                                <div class="text-muted">{{ row.candidate_email or 'Email not detected' }}</div>
+                                {% if row.experience_years is not none %}
+                                    <div class="text-muted">{{ row.experience_years }} yrs exp detected</div>
+                                {% endif %}
+                            </td>
+                            <td style="min-width: 150px;">
+                                <strong>{{ row.job_title }}</strong>
+                                <div class="text-muted">{{ row.explanation_dict.get('formula', '') }}</div>
+                            </td>
+                            <td style="min-width: 130px;">
+                                <div class="score-box">
+                                    <div class="score-header">
+                                        <span>{{ row.match_percentage }}%</span>
+                                    </div>
+                                    <div class="score-bar-track">
+                                        <div class="score-bar-fill {% if row.match_percentage >= 75 %}score-high{% elif row.match_percentage >= 40 %}score-mid{% else %}score-low{% endif %}" style="width: {{ row.match_percentage }}%;"></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td style="min-width: 170px;">
+                                <div class="skill-list">
+                                    {% for s in row.matched_skills_list %}
+                                        <span class="skill-pill skill-matched">{{ s }}</span>
+                                    {% else %}
+                                        <span class="text-muted">None</span>
+                                    {% endfor %}
+                                </div>
+                            </td>
+                            <td style="min-width: 170px;">
+                                <div class="skill-list">
+                                    {% for s in row.missing_skills_list %}
+                                        <span class="skill-pill skill-missing">{{ s }}</span>
+                                    {% else %}
+                                        <span class="skill-pill skill-matched">All met</span>
+                                    {% endfor %}
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge {% if row.status == 'Shortlisted' %}badge-shortlisted{% elif row.status == 'Under Review' %}badge-review{% elif row.status == 'Rejected' %}badge-rejected{% else %}badge-screened{% endif %}">
+                                    {{ row.status }}
+                                </span>
+                            </td>
+                            <td style="min-width: 195px;">
+                                <div class="actions-inline">
+                                    <a href="{{ url_for('candidate_detail', candidate_id=row.candidate_id) }}" class="btn btn-secondary btn-sm">Details</a>
+
+                                    {% if row.status != 'Shortlisted' %}
+                                        <form method="POST" action="{{ url_for('update_screening_status', screening_id=row.screening_id) }}" style="display: inline;">
+                                            <input type="hidden" name="status" value="Shortlisted">
+                                            <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                                            <button type="submit" class="btn btn-success btn-sm">Shortlist</button>
+                                        </form>
+                                    {% else %}
+                                        <form method="POST" action="{{ url_for('update_screening_status', screening_id=row.screening_id) }}" style="display: inline;">
+                                            <input type="hidden" name="status" value="Screened">
+                                            <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                                            <button type="submit" class="btn btn-secondary btn-sm">Unshortlist</button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <h3>No matching screening results found</h3>
+            <p>Upload resumes against a job description or adjust your filters above.</p>
+            <a href="{{ url_for('upload_resumes') }}" class="btn btn-accent btn-sm">Upload Resumes</a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

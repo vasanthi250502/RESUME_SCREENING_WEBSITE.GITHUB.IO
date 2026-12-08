@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}Job Descriptions — TalentPulse HR{% endblock %}
+{% block page_title %}Job Description Management{% endblock %}
+{% block page_subtitle %}Create, update, and manage job requirements used for skill matching{% endblock %}
+
+{% block content %}
+<div class="grid-sidebar-layout">
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">{% if edit_job %}Edit Job Description{% else %}Add New Job Description{% endif %}</h2>
+                <p class="card-subtitle">
+                    {% if edit_job %}
+                        Updating skills automatically refreshes screening scores for this job
+                    {% else %}
+                        Define required skills and experience for screening
+                    {% endif %}
+                </p>
+            </div>
+            {% if edit_job %}
+                <a href="{{ url_for('jobs_page') }}" class="btn btn-secondary btn-sm">Cancel Edit</a>
+            {% endif %}
+        </div>
+
+        <div class="card-body">
+            <form method="POST" action="{% if edit_job %}{{ url_for('edit_job', job_id=edit_job.id) }}{% else %}{{ url_for('create_job') }}{% endif %}">
+                <div class="form-group">
+                    <label class="form-label" for="jobTitle">Job Title *</label>
+                    <input
+                        type="text"
+                        id="jobTitle"
+                        name="title"
+                        class="form-control"
+                        required
+                        maxlength="150"
+                        placeholder="e.g. Senior Python Backend Engineer"
+                        value="{{ edit_job.title if edit_job else '' }}"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="jobDescription">Job Description *</label>
+                    <textarea
+                        id="jobDescription"
+                        name="description"
+                        class="form-control"
+                        required
+                        placeholder="Describe role responsibilities, tech stack, and team expectations..."
+                    >{{ edit_job.description if edit_job else '' }}</textarea>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="requiredSkills">Required Skills (comma-separated) *</label>
+                    <input
+                        type="text"
+                        id="requiredSkills"
+                        name="required_skills"
+                        class="form-control"
+                        required
+                        placeholder="e.g. Python, Flask, SQL, REST API, Docker, Git"
+                        value="{{ edit_job.required_skills if edit_job else '' }}"
+                    >
+                    <span class="form-hint">Separate each skill with a comma. Used directly in explainable match calculation.</span>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="minExperience">Minimum Experience (Years) *</label>
+                    <input
+                        type="number"
+                        id="minExperience"
+                        name="min_experience"
+                        class="form-control"
+                        min="0"
+                        max="50"
+                        required
+                        value="{{ edit_job.min_experience if edit_job else 0 }}"
+                    >
+                </div>
+
+                <div class="actions-inline">
+                    <button type="submit" class="btn btn-primary">
+                        {% if edit_job %}Save Job Changes{% else %}Create Job Description{% endif %}
+                    </button>
+                    {% if edit_job %}
+                        <a href="{{ url_for('jobs_page') }}" class="btn btn-secondary">Cancel</a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Available Job Descriptions ({{ jobs|length }})</h2>
+                <p class="card-subtitle">All open roles stored in SQLite</p>
+            </div>
+            <a href="{{ url_for('upload_resumes') }}" class="btn btn-accent btn-sm">Upload Resumes</a>
+        </div>
+
+        {% if jobs %}
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Job Role</th>
+                            <th>Required Skills</th>
+                            <th>Min Exp</th>
+                            <th>Candidates</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for job in jobs %}
+                            <tr>
+                                <td style="min-width: 210px;">
+                                    <strong>{{ job.title }}</strong>
+                                    <div class="text-muted" style="margin-top: 4px;">
+                                        {{ job.description[:120] }}{% if job.description|length > 120 %}...{% endif %}
+                                    </div>
+                                </td>
+                                <td style="min-width: 220px;">
+                                    <div class="skill-list">
+                                        {% for skill in job.skills_list %}
+                                            <span class="skill-pill skill-neutral">{{ skill }}</span>
+                                        {% endfor %}
+                                    </div>
+                                </td>
+                                <td>{{ job.min_experience }} yrs</td>
+                                <td>
+                                    <div><strong>{{ job.applicant_count }}</strong> screened</div>
+                                    <div class="text-muted">Avg: {{ job.avg_score }}%</div>
+                                </td>
+                                <td>
+                                    <div class="actions-inline">
+                                        <a href="{{ url_for('upload_resumes', job_id=job.id) }}" class="btn btn-accent btn-sm">Screen</a>
+                                        <a href="{{ url_for('ranking_page', job_id=job.id) }}" class="btn btn-secondary btn-sm">Rank</a>
+                                        <a href="{{ url_for('jobs_page', edit=job.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+                                        <form
+                                            method="POST"
+                                            action="{{ url_for('delete_job', job_id=job.id) }}"
+                                            data-confirm="Delete '{{ job.title }}' and all of its screening results?"
+                                            style="display: inline;"
+                                        >
+                                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <h3>No jobs added yet</h3>
+                <p>Use the form on the left to create your first job description.</p>
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

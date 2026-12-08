@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Resumes — TalentPulse HR{% endblock %}
+{% block page_title %}Resume Upload &amp; Automated Screening{% endblock %}
+{% block page_subtitle %}Upload PDF or DOCX resumes for real text extraction and skill matching{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">Screen Candidate Resumes</h2>
+            <p class="card-subtitle">Accepted formats: PDF and DOCX (max {{ max_file_mb }} MB per file)</p>
+        </div>
+        <a href="{{ url_for('jobs_page') }}" class="btn btn-secondary btn-sm">Manage Jobs</a>
+    </div>
+
+    <div class="card-body">
+        {% if jobs %}
+            <form method="POST" action="{{ url_for('upload_resumes') }}" enctype="multipart/form-data" id="resumeUploadForm">
+                <div class="form-group">
+                    <label class="form-label" for="jobSelect">Select Target Job Description *</label>
+                    <select name="job_id" id="jobSelect" class="form-select" required>
+                        <option value="">-- Choose a Job Description --</option>
+                        {% for job in jobs %}
+                            <option value="{{ job.id }}" {% if selected_job_id == job.id %}selected{% endif %}>
+                                {{ job.title }} (Min {{ job.min_experience }} yrs &mdash; Skills: {{ job.required_skills }})
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="resumeFileInput">Upload Resume Files (Multiple Allowed) *</label>
+                    <div class="dropzone" id="resumeDropzone" tabindex="0" role="button" aria-label="Choose or drag and drop PDF or DOCX resumes">
+                        <div style="font-size: 28px; color: var(--blue-600);">&#128196;</div>
+                        <div class="dropzone-title">Drag &amp; drop PDF or DOCX resumes here, or click to browse</div>
+                        <p class="dropzone-subtitle">
+                            Supports multiple files at once. Text-based PDFs and DOCX documents are validated and parsed on the Flask server.
+                        </p>
+                    </div>
+                    <input
+                        type="file"
+                        id="resumeFileInput"
+                        name="resumes"
+                        accept=".pdf,.docx"
+                        multiple
+                        required
+                        style="margin-top: 10px;"
+                        class="form-control"
+                    >
+                    <div id="selectedFilesList" class="selected-files-list"></div>
+                </div>
+
+                <div class="actions-inline">
+                    <button type="submit" class="btn btn-primary" id="uploadSubmitBtn">
+                        Upload &amp; Run Screening
+                    </button>
+                    <a href="{{ url_for('ranking_page') }}" class="btn btn-secondary">View Candidate Rankings</a>
+                </div>
+            </form>
+        {% else %}
+            <div class="empty-state">
+                <h3>Create a Job Description First</h3>
+                <p>Resumes are screened against a job description's required skills. Add at least one job before uploading resumes.</p>
+                <a href="{{ url_for('jobs_page') }}" class="btn btn-primary">Go to Job Descriptions</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if upload_outcomes %}
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Screening Processing Results</h2>
+                <p class="card-subtitle">Detailed per-file extraction and matching report</p>
+            </div>
+            <a href="{{ url_for('ranking_page', job_id=selected_job_id) }}" class="btn btn-accent btn-sm">View Full Ranking</a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>File</th>
+                        <th>Outcome</th>
+                        <th>Extracted Candidate</th>
+                        <th>Match Score</th>
+                        <th>Skill Breakdown</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in upload_outcomes %}
+                        <tr>
+                            <td><strong>{{ item.filename }}</strong></td>
+                            {% if item.ok %}
+                                <td><span class="badge badge-shortlisted">Screened</span></td>
+                                <td>
+                                    <strong>{{ item.candidate_name }}</strong>
+                                    <div class="text-muted">{{ item.candidate_email or 'No email detected' }}</div>
+                                </td>
+                                <td><strong>{{ item.match_percentage }}%</strong></td>
+                                <td>
+                                    <div class="skill-list" style="margin-bottom: 4px;">
+                                        {% for s in item.matched_skills %}
+                                            <span class="skill-pill skill-matched">&#10003; {{ s }}</span>
+                                        {% endfor %}
+                                    </div>
+                                    <div class="skill-list">
+                                        {% for s in item.missing_skills %}
+                                            <span class="skill-pill skill-missing">&times; {{ s }}</span>
+                                        {% endfor %}
+                                    </div>
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('candidate_detail', candidate_id=item.candidate_id) }}" class="btn btn-secondary btn-sm">View Profile</a>
+                                </td>
+                            {% else %}
+                                <td><span class="badge badge-rejected">Failed</span></td>
+                                <td colspan="3" style="color: var(--red-700);">{{ item.error }}</td>
+                                <td><span class="text-muted">Not saved</span></td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endif %}
+{% endblock %}

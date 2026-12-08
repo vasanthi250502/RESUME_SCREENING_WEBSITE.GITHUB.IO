@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+
+{% block title %}{{ candidate.name }} — Candidate Profile{% endblock %}
+{% block page_title %}Candidate Profile &amp; Screening Report{% endblock %}
+{% block page_subtitle %}Detailed resume extraction, skill comparison, and HR review controls{% endblock %}
+
+{% block content %}
+<div class="grid-sidebar-layout">
+    <div>
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">{{ candidate.name }}</h2>
+                    <p class="card-subtitle">Candidate ID #{{ candidate.id }}</p>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="form-group">
+                    <div class="kpi-label">Email Address</div>
+                    <div><strong>{{ candidate.email or 'Not detected in resume' }}</strong></div>
+                </div>
+
+                {% if candidate.phone %}
+                    <div class="form-group">
+                        <div class="kpi-label">Phone Number</div>
+                        <div>{{ candidate.phone }}</div>
+                    </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <div class="kpi-label">Detected Experience</div>
+                    <div>
+                        {% if candidate.experience_years is not none %}
+                            <strong>{{ candidate.experience_years }} years</strong> (stated in resume)
+                        {% else %}
+                            <span class="text-muted">Not explicitly stated</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div class="kpi-label">Uploaded Resume</div>
+                    <div><strong>{{ candidate.original_filename }}</strong></div>
+                    <div class="text-muted">
+                        {{ candidate.file_type|upper }} &middot; {{ format_file_size(candidate.file_size) }} &middot; Uploaded {{ candidate.uploaded_at }} UTC
+                    </div>
+                </div>
+
+                <div class="actions-inline" style="margin-top: 16px;">
+                    <a href="{{ url_for('download_resume', candidate_id=candidate.id) }}" class="btn btn-primary">
+                        Download Original Resume
+                    </a>
+                    <a href="{{ url_for('ranking_page') }}" class="btn btn-secondary">Back to Ranking</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <h2 class="card-title">Detected Resume Skills ({{ candidate.extracted_skills_list|length }})</h2>
+            </div>
+            <div class="card-body">
+                {% if candidate.extracted_skills_list %}
+                    <div class="skill-list">
+                        {% for skill in candidate.extracted_skills_list %}
+                            <span class="skill-pill skill-neutral">{{ skill }}</span>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted" style="margin: 0;">No recognized technical/professional skills were matched from the standard dictionary.</p>
+                {% endif %}
+            </div>
+        </section>
+
+        {% if all_jobs %}
+            <section class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Screen Against Another Job</h2>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('screen_existing_candidate', candidate_id=candidate.id) }}">
+                        <div class="form-group">
+                            <label class="form-label" for="reScreenJob">Select Job Description</label>
+                            <select name="job_id" id="reScreenJob" class="form-select" required>
+                                <option value="">-- Choose a Job --</option>
+                                {% for job in all_jobs %}
+                                    <option value="{{ job.id }}">{{ job.title }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-accent">Run Screening Evaluation</button>
+                    </form>
+                </div>
+            </section>
+        {% endif %}
+    </div>
+
+    <div>
+        {% for sr in screenings %}
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Applied Job: {{ sr.job_title }}</h2>
+                        <p class="card-subtitle">
+                            {{ sr.explanation_dict.get('formula', '') }} &middot; Screened {{ sr.screened_at }} UTC
+                        </p>
+                    </div>
+                    <span class="badge {% if sr.status == 'Shortlisted' %}badge-shortlisted{% elif sr.status == 'Under Review' %}badge-review{% elif sr.status == 'Rejected' %}badge-rejected{% else %}badge-screened{% endif %}">
+                        {{ sr.status }}
+                    </span>
+                </div>
+
+                <div class="card-body">
+                    <div class="score-box" style="margin-bottom: 18px;">
+                        <div class="score-header">
+                            <span>Matching Score</span>
+                            <span style="font-size: 18px; color: var(--navy-800);">{{ sr.match_percentage }}%</span>
+                        </div>
+                        <div class="score-bar-track" style="height: 11px;">
+                            <div class="score-bar-fill {% if sr.match_percentage >= 75 %}score-high{% elif sr.match_percentage >= 40 %}score-mid{% else %}score-low{% endif %}" style="width: {{ sr.match_percentage }}%;"></div>
+                        </div>
+                    </div>
+
+                    <div class="grid-2" style="margin-bottom: 16px;">
+                        <div>
+                            <div class="kpi-label" style="margin-bottom: 8px;">
+                                Matched Skills ({{ sr.matched_skills_list|length }})
+                            </div>
+                            <div class="skill-list">
+                                {% for skill in sr.matched_skills_list %}
+                                    <span class="skill-pill skill-matched">&#10003; {{ skill }}</span>
+                                {% else %}
+                                    <span class="text-muted">No required skills matched</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="kpi-label" style="margin-bottom: 8px;">
+                                Missing Skills ({{ sr.missing_skills_list|length }})
+                            </div>
+                            <div class="skill-list">
+                                {% for skill in sr.missing_skills_list %}
+                                    <span class="skill-pill skill-missing">&times; {{ skill }}</span>
+                                {% else %}
+                                    <span class="skill-pill skill-matched">All required skills present</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group" style="background: var(--bg-app); padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                        <strong>Explainable Screening Summary:</strong>
+                        <div class="text-muted" style="margin-top: 4px;">
+                            Required experience: {{ sr.min_experience }} yr(s) &middot;
+                            Candidate detected experience:
+                            {% if candidate.experience_years is not none %}
+                                {{ candidate.experience_years }} yr(s)
+                                {% if sr.explanation_dict.get('experience_met') is sameas true %}
+                                    (Meets requirement)
+                                {% elif sr.explanation_dict.get('experience_met') is sameas false %}
+                                    (Below minimum requirement)
+                                {% endif %}
+                            {% else %}
+                                Not stated
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <form method="POST" action="{{ url_for('update_screening_status', screening_id=sr.screening_id) }}" style="border-top: 1px solid var(--border); padding-top: 16px;">
+                        <input type="hidden" name="next" value="{{ url_for('candidate_detail', candidate_id=candidate.id) }}">
+                        <div class="grid-2" style="margin-bottom: 12px;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" for="status-{{ sr.screening_id }}">Screening Result Status</label>
+                                <select name="status" id="status-{{ sr.screening_id }}" class="form-select">
+                                    {% for st in valid_statuses %}
+                                        <option value="{{ st }}" {% if sr.status == st %}selected{% endif %}>{{ st }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label" for="notes-{{ sr.screening_id }}">HR Reviewer Notes</label>
+                                <input
+                                    type="text"
+                                    name="notes"
+                                    id="notes-{{ sr.screening_id }}"
+                                    class="form-control"
+                                    placeholder="Add interview feedback or shortlisting notes..."
+                                    value="{{ sr.notes }}"
+                                >
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm">Save Screening Decision</button>
+                    </form>
+                </div>
+            </section>
+        {% endfor %}
+
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Extracted Resume Text</h2>
+                    <p class="card-subtitle">Actual text extracted from {{ candidate.original_filename }}</p>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="resume-preview-box">{{ candidate.extracted_text }}</div>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}
